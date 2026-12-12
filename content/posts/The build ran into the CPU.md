@@ -11,6 +11,10 @@ disableComments = true
 
 I was updating the dependencies for a small Astro site when the build stopped with an error I do not see every day: `Illegal instruction`.
 
+![Close-up of an exposed processor die and its fine gold bonding wires.](/images/posts/astro-illegal-instruction/processor.jpg)
+
+*Illustrative stock photo via [Unsplash](https://unsplash.com/photos/a-close-up-of-a-computer-processor-chip--QALfjTlhTE); not the processor used in this investigation.*
+
 My first instinct was that I had made a mess of the update. That was not an unreasonable place to look. A dependency upgrade changes a lot more than the version number in `package.json`, and I had also been checking the Node version used for builds. But an error during an update is not automatically an error in the site's code, and this one needed a little more digging.
 
 The older version of the project built on the same machine. The updated version failed there, but built on another machine. That gave me a useful comparison without telling me exactly what was wrong. It could have been tempting to stop at “old computer can't run new software” and move the build somewhere else. I wanted to know what the computer had actually objected to first.
