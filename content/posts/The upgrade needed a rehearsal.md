@@ -9,38 +9,44 @@ tags = ["immich", "postgresql", "backups", "self-hosting"]
 disableComments = true
 +++
 
-I wanted to try the next version of Immich, and that led me to a question about its PostgreSQL database. The application and the database are related, but upgrading one does not automatically answer what happens to the other. I had an Immich release candidate to test and a database that had been through enough previous versions to have some history of its own.
+I wanted to upgrade Immich, but I did not want my photo library to be the test. I have two instances, a primary and a secondary, and the plan was to work through the secondary first before moving on to the primary. That gave me a way to approach the change in stages instead of finding out what I missed on both at once.
 
-I did not want to discover that history by breaking the library I actually use. So I started with copies. That sounds obvious now, but the useful part was learning that not all successful tests answer the same question.
+The application was only part of the upgrade. The database had its own history, and I needed to know what would happen to it along the way. So I started with copies, backups, and a rehearsal. That turned out to be the right instinct. It also turned into a process that was harder to follow than I expected.
 
-## A test can pass without testing the upgrade
+## The copy caught something important
 
-One early test got a copied database into PostgreSQL 19 using a dump and restore. Immich started against it, which was encouraging. There was a catch, though: preparing that copy involved removing an older PostgreSQL extension named `vectors`. The live database still had it.
+An early test got a copied database into the newer PostgreSQL version using a dump and restore. Immich started against it, which looked promising. But preparing that copy had involved removing an older database extension called `vectors`. The original still had it installed.
 
-The extension name is a little confusing. The numerical vectors used for things like photo and face search are data. `vectors` was also the name of an older database extension used to work with that kind of data. The database had moved on to VectorChord for its search indexes, but the older extension was still installed.
+That difference mattered because the actual route I was considering used a dedicated database upgrade image. A successful dump and restore after changing the copy did not tell me what that image would do with the original set of extensions and indexes. I had proved that one route could work, not that the route I planned to take would work.
 
-A successful restore after changing the copy did not tell me what would happen if I used the dedicated database upgrade image on the original arrangement. Those are different routes to the same destination, and I had only tried one of them.
+So I tried the direct upgrade on an isolated copy that still had the old extension. It failed because the new environment could not find the old `vectors` library. Worse, before stopping, the upgrade process had already removed another extension and its search indexes from the copy.
 
-So I tried the direct upgrade on an isolated copy with the old extension still in place. Well, it failed. The upgrade process could not find the old `vectors` library in the new environment. More importantly, before it failed, the upgrade image had already removed the existing VectorChord extension and its search indexes from that copy.
+Well, that was worth knowing. I had been thinking of a failed upgrade as something that would stop and leave the starting point alone. This one did not. The copy caught a failure that could have affected the database behind a library I use. It did not make the upgrade safe by itself, but it kept this particular experiment away from the real data.
 
-That changed how I thought about the failure. An upgrade that stops is not necessarily an upgrade that leaves the old database untouched. The copy had done its job: it let me see the failure without making the live library the experiment.
+There was another trap in the retry. I could remove the old extension from the failed copy and try again, and a test like that did complete. But the first attempt had already changed that copy by removing its indexes. A successful retry could not tell me what would happen to a fresh database with those indexes still intact.
 
-## The second rehearsal had to start clean
+I went back to a fresh, consistent copy, checked that the old extension and search indexes were present, and tested removing the obsolete extension without silently removing dependent objects. Then I rehearsed the direct upgrade again. This time it completed, the search indexes were rebuilt, counts matched, and database queries and an authenticated metadata search returned results.
 
-There was another tempting shortcut. After the failed attempt, I could remove the old extension from the already-altered copy and try again. That did produce a successful upgrade in a test, but the first failure had already removed its search indexes. It could not prove what would happen to a fresh database with those indexes intact.
+That was a much better answer to the question I had actually been asking. It still had limits. The isolated application did not have real media or the machine-learning service attached, so it did not prove that thumbnails or app-level semantic search worked in that rehearsal. I could say what the test covered. I could not honestly say it covered everything.
 
-For the next rehearsal, I started with a fresh, consistent copy and checked the starting point: the old extension was present, and the existing VectorChord indexes were valid. On the copy, the old extension and its schema could be removed with `RESTRICT`, without also removing those indexes. That mattered because I wanted the test to stop if there were dependencies I had not accounted for, not silently remove extra things.
+## The process started to sprawl
 
-This time the direct PostgreSQL 14 to 19 upgrade completed. Immich rebuilt the search indexes, the asset and search-row counts matched, and database-level nearest-neighbor queries returned results using both indexes. The test application came up, and an authenticated metadata search returned results too.
+The awkward part is that the careful approach was both useful and increasingly hard to manage. Each result raised another reasonable question. Was the backup usable? Did the next test start from the right copy? Had an earlier attempt already changed something? Which checks were necessary before moving forward, and which ones were just interesting to have?
 
-That still was not a test of everything. The isolated app did not have the machine-learning service or real media attached, so that rehearsal did not verify app-level semantic search or thumbnails. It also tested one database, not every Immich installation I have. A green result was useful because I knew what it covered, not because it made every remaining question disappear.
+None of those questions was ridiculous. The problem was that I kept adding tests and stopping points without keeping a clear enough path through the whole job. The process became fragmented. I could see individual things being checked, but it got harder to tell where I was, what had actually passed, and what needed to happen before moving from one instance to the other.
 
-## Getting from the test to the real change
+That is a different kind of risk from the extension failure. More testing can give me more information, but a growing pile of optional tests is not automatically a better upgrade plan. If I lose track of the starting state or cannot tell a blocker from an extra check, I can end up repeating work or treating an answer to one question as an answer to another.
 
-After the clean rehearsal, the actual cutover had another practical obstacle: the shared Compose file had the old PostgreSQL image hard-coded. A setting for one installation could not select a different database image while that was true. The Compose definition was changed to make the image configurable while retaining the old image as the default. That let the database being upgraded use the newer image without forcing the same change on the other installation.
+The failed copy was a blocker: I needed to understand it before using that upgrade route. A test of an unrelated feature I do not use is not necessarily in the same category. I should be able to write down why a check matters, what result would stop the upgrade, and which instance it applies to. Otherwise it is easy for a reasonable precaution to become another detour with no clear finish line.
 
-Before the production change, a quiesced database backup was restored in isolation, and the managed library files were checked against the backup. The database upgrade then completed, and checks included authenticated metadata search, smart search, thumbnails, and valid search indexes. The other installation remained on its previous database version at the time of that cutover.
+## A clearer definition of done
 
-There are limits to the backup story too. The preserved checkpoint was on the same network filesystem as the backup, not a second independent copy, and it did not include the external library. And once the upgraded system accepts new writes, rolling back to a pre-upgrade database is not as simple as starting the old copy: those later changes need to be accounted for.
+For me, a better plan starts with a restorable backup and an honest description of what it includes. During this work, a quiesced database backup was restored in isolation, and managed library files were checked against the backup. That database restore and file check were useful evidence, but they were not a demonstrated restore of all media. The preserved checkpoint was not an independent copy of the backup, and the external library was not included in it. Those boundaries matter when deciding what recovery would actually look like.
 
-This is a snapshot of the December 2026 work, not a set of commands to run against someone else's database. Extension dependencies, images, backups, and the application version all matter. I am glad the rehearsals found the leftover extension before the production upgrade, but the bigger lesson for me was more basic: a test has to include the parts of the route that can go wrong. Getting to the destination once is not the same as proving the trip I actually plan to take.
+Then I need to rehearse the risky parts against a representative copy. In this case that meant keeping the extensions and indexes that existed at the start, and testing the actual upgrade route rather than substituting a different one. If a failed attempt changes the copy, the next meaningful rehearsal needs a fresh starting point. A green result on an already-altered copy is still a result, just not necessarily the one I need.
+
+After that, I want to validate the features I actually use. Following the database cutover, checks included authenticated metadata search, smart search, thumbnails, and valid search indexes. Those checks covered more than the isolated rehearsal did. They still do not turn the rehearsal into a media restore test or make every possible feature a release gate.
+
+Finally, I need one visible path through both instances: secondary first, then primary, with the current state and remaining blockers written down at each step. A shared configuration also needed to allow the instances to select different database images, so working on one did not force the other to change at the same time. At the point of the recorded cutover, the other instance was still on its previous database version. I do not want to describe that as both upgrades being complete.
+
+This work is a December 2026 snapshot, not a set of upgrade instructions. I am glad the rehearsal caught the extension problem before the real database became the experiment. I also learned that being careful needs some structure. A restorable backup, a representative rehearsal, checks for the things I use, and a clear status for each instance would have made the work easier to follow without pretending every possible question had to be answered first.
