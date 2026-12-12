@@ -9,6 +9,10 @@ tags = ["immich", "postgresql", "backups", "self-hosting"]
 disableComments = true
 +++
 
+![An open notebook and pen beside a laptop on a desk.](/images/immich-rehearsal/planning.jpg)
+
+*Illustrative photo: [Pexels](https://images.pexels.com/photos/5951359/pexels-photo-5951359.jpeg?auto=compress&cs=tinysrgb&w=1200).*
+
 I wanted to upgrade Immich, but I did not want my photo library to be the test. I have two instances, a primary and a secondary, and I decided to work through the secondary first. If I missed something, I wanted to find it before making the same change to the primary. Once the secondary was working and I understood the database upgrade better, I could apply what I learned to the primary instead of changing both at once.
 
 The application was only part of the upgrade. PostgreSQL had its own history, including old extensions and indexes, and I needed to know what would happen to them along the way. So I started with backups and copies. That turned out to be the right instinct, even if the process got a lot harder to follow than I expected.
@@ -38,6 +42,10 @@ I went back to a fresh, consistent copy, checked that the old extension and sear
 That was a much better answer to the question I had actually been asking. It still had limits. The isolated application did not have real media or the machine-learning service attached, so it did not prove that thumbnails or app-level semantic search worked in that rehearsal. I could say what the test covered. I could not honestly say it covered everything.
 
 ## A backup is not a rollback button
+
+![Several external drives next to a laptop on a desk.](/images/immich-rehearsal/backup-workspace.jpg)
+
+*Illustrative photo: [Jakub Zerdzicki on Pexels](https://images.pexels.com/photos/28729682/pexels-photo-28729682.jpeg?auto=compress&cs=tinysrgb&w=1200).*
 
 Before the cutovers, I made quiesced checkpoints that included the databases and managed library files. I also restored database backups in isolation and checked the managed files against the backup. Those were useful checks, but a database restore and file comparison are not the same thing as a demonstrated full media restore.
 
