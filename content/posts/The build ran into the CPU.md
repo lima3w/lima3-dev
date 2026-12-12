@@ -19,7 +19,7 @@ The older version of the project built on the same machine. The updated version 
 
 Astro is a JavaScript framework, but the build does not necessarily run entirely as JavaScript. Dependencies can include native binaries compiled for a particular operating system and processor architecture. That can make parts of a tool fast, but it also means the machine running the build has to support the instructions inside those binaries.
 
-The machine I was using has an AMD FX-8350. It is old enough that “x86-64” by itself is not a complete description of what it can execute. Different x86-64 processors support different extensions, and a binary can contain instructions that some processors in that family do not understand.
+The machine I was using has an older x86-64 CPU. “x86-64” by itself is not a complete description of what it can execute. Different x86-64 processors support different extensions, and a binary can contain instructions that some processors in that family do not understand.
 
 That distinction matters because the failure did not have to be in a page I had edited. The build starts in a familiar JavaScript environment, but a compiler dependency can cross into a precompiled native module. Once it does, the instructions in that module have to work on the processor actually doing the build. The fact that the package was for Linux x64 was necessary, but it was not the whole compatibility story.
 
@@ -62,7 +62,7 @@ The successful build on the other machine also made more sense after that. It sh
 
 I still wanted to do the work on this machine if I could. Moving all development to a different host would get around the immediate failure, but it would also turn my preferred workspace into a place where I could edit the project without being able to check the build in the normal way.
 
-A WebAssembly compiler fallback also worked in a test on the older host. That made the fallback worth investigating; it did not automatically make it the project's supported build configuration or prove that every deployment environment would behave the same way. A test of an alternative path and a permanent change to the project's build are different things. I was not treating the former as proof of the latter.
+A WebAssembly compiler fallback worked in an initial test on the older host, but a later clean, repeatable setup still crashed. That made the fallback worth investigating, not a supported build configuration or a proven fix for every deployment environment. A test of an alternative path and a permanent change to the project's build are different things. I was not treating the former as proof of the latter.
 
 The other machine was a useful independent build check, not proof that all machines or CI runners would support the native binding. Likewise, successfully installing a package does not mean every instruction in its native dependencies can run on the computer doing the build. Installation and execution are separate tests.
 
