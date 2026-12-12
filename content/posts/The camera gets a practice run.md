@@ -1,5 +1,5 @@
 +++
-draft = true
+draft = false
 date = 2026-11-20T15:20:00-06:00
 title = "The camera gets a practice run"
 description = "Trying to read laundry timers locally started with a smaller problem: getting useful pictures and knowing what they actually show."
