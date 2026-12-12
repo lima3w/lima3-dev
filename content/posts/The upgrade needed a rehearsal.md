@@ -1,5 +1,5 @@
 +++
-draft = true
+draft = false
 date = 2026-12-11T15:00:00-06:00
 title = "The upgrade needed a rehearsal"
 description = "Two Immich upgrades, a database rehearsal that caught a real problem, and the difference between having a backup and having a way back."
