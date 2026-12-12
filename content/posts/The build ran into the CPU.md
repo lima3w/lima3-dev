@@ -21,17 +21,48 @@ Astro is a JavaScript framework, but the build does not necessarily run entirely
 
 The machine I was using has an AMD FX-8350. It is old enough that “x86-64” by itself is not a complete description of what it can execute. Different x86-64 processors support different extensions, and a binary can contain instructions that some processors in that family do not understand.
 
-The updated build was terminating with `SIGILL`, the signal Linux uses for an illegal instruction. In an isolated reproduction, a tracing probe caught the failure inside Astro's native compiler binding. The lockfile identified the Linux x64 binding as version 0.5.3. That was much more specific than blaming the whole site or deciding that Node was broken.
+That distinction matters because the failure did not have to be in a page I had edited. The build starts in a familiar JavaScript environment, but a compiler dependency can cross into a precompiled native module. Once it does, the instructions in that module have to work on the processor actually doing the build. The fact that the package was for Linux x64 was necessary, but it was not the whole compatibility story.
 
-Looking at the actual compiler binary with `objdump` showed an instruction named `rorx` at the fault location. That instruction belongs to the BMI2 extension. A CPU feature check showed BMI1 on this machine, but not BMI2. Similar names, different support, and a pretty important difference when the next instruction cannot execute.
+Here is the path that mattered in this particular investigation:
+
+```text
+Astro build
+    |
+    v
+native compiler binding  -->  instruction: rorx  -->  requires BMI2
+                                                        |
+                                             CPU does not report BMI2
+                                                        |
+                                                 SIGILL / build stops
+```
+
+That is a simplified picture of the failing path, not a diagram of every part of Astro. A processor feature mismatch is also not the only possible explanation for `SIGILL`; it is the one the evidence pointed to here.
+
+## Finding the instruction
+
+The updated build was terminating with `SIGILL`, the signal Linux uses for an illegal instruction. That tells me how the process stopped, not which dependency caused it. A package update, the Node runtime, and the site's own code were all in the neighborhood, so the next step was to narrow the failure rather than choose a culprit by association.
+
+The investigation reproduced the crash in a scratch copy, with core dumps disabled. The process exited with status `132`, consistent with the illegal-instruction signal. Using a copy mattered: it made it possible to investigate the failure without turning the project itself into a collection of debugging changes.
+
+A tracing probe followed the failing process and caught the fault inside Astro's native compiler binding. The package was `@astrojs/compiler-binding-linux-x64-gnu`, version `0.5.3`, and the loaded file was `astro.linux-x64-gnu.node`. The reproduction used Node 22.23.5. That was much more specific than blaming the whole site or deciding that Node itself was broken.
+
+The next question was what the processor had actually been asked to execute. Looking at that compiler binary with `objdump` showed the following at the reported fault offset. This is the relevant instruction, shortened to leave out unrelated paths and surrounding output:
+
+```text
+a8d7c: c4 e3 7b f0 c9 10    rorx $0x10,%ecx,%ecx
+```
+
+I do not normally need to read assembly to update a website. In this case, though, the instruction name was the useful part. `rorx` belongs to the BMI2 extension. A direct CPU feature check showed BMI1 support, but not BMI2. Similar names, different support, and a pretty important difference when the next instruction cannot execute.
 
 The important part was connecting those pieces: the process faulted in the binding, the instruction at that location required BMI2, and the machine did not report BMI2 support. Any one of those facts on its own would have been a much weaker diagnosis. Seeing an old CPU and a failed build is not the same as finding the instruction that caused the failure.
+
+The successful build on the other machine also made more sense after that. It showed the updated project could build in that environment; it did not by itself identify why the first machine failed. The tracing and feature check supplied the missing link. Equally, the older project building on the first machine did not guarantee that a newly selected native dependency would use the same instruction set.
 
 ## Working here versus building everywhere
 
 I still wanted to do the work on this machine if I could. Moving all development to a different host would get around the immediate failure, but it would also turn my preferred workspace into a place where I could edit the project without being able to check the build in the normal way.
 
-There were a couple of useful distinctions in the testing. The previous project version built on this machine, and the updated version built on a different machine. A WebAssembly compiler fallback also worked in a test on the older host. That made the fallback worth investigating; it did not automatically make it the project's supported build configuration or prove that every deployment environment would behave the same way.
+A WebAssembly compiler fallback also worked in a test on the older host. That made the fallback worth investigating; it did not automatically make it the project's supported build configuration or prove that every deployment environment would behave the same way. A test of an alternative path and a permanent change to the project's build are different things. I was not treating the former as proof of the latter.
 
 The other machine was a useful independent build check, not proof that all machines or CI runners would support the native binding. Likewise, successfully installing a package does not mean every instruction in its native dependencies can run on the computer doing the build. Installation and execution are separate tests.
 
