@@ -13,7 +13,7 @@ I thought I had the important part of AI memory covered because the memory datab
 
 Then the OpenAI API credits ran out and I found the part I had not really accounted for. The existing database was still there. The trouble was getting new things into it.
 
-That distinction sounds obvious now. It was less obvious when I was looking at a healthy local database and a memory system that was quietly failing to capture new material. Keeping what was already stored and making sure a new capture gets another chance are different jobs.
+That distinction sounds obvious now. It was less obvious when I was looking at a healthy local database and a memory system that was quietly failing to capture new material. Keeping what was already stored and giving a new capture another chance are different jobs.
 
 I ended up changing providers and migrating the stored vectors, but the more interesting change was a small SQLite queue in front of the memory work. The database had a place to keep memories. The capture process needed a waiting room.
 
@@ -37,14 +37,14 @@ The distinction is easier to see when I draw the path as work states rather than
 Conversation turn
        |
        v
-Pending work in SQLite -- route identifies what belongs together
+SQLite: pending work + route
        |
        v
-Worker attempts extraction and storage
+Worker --> hosted extraction / embeddings --> local storage
        |
-       +-- confirmed result --> acknowledge work
-       +-- known safe failure -> eligible for another attempt
-       +-- uncertain outcome --> hold for reconciliation
+       +-- confirmed result ----> acknowledge work
+       +-- known safe failure --> eligible for another attempt
+       +-- uncertain outcome ---> hold for reconciliation
 ```
 
 That last branch matters: a held item is still pending, but another pass of the scheduler is not the same thing as a decision about whether it is safe to replay.
@@ -79,7 +79,7 @@ The queue was only part of this project. The existing memory still used embeddin
 
 I could not just call a different embedding model and assume the old and new vectors meant the same thing. Embeddings from different models live in different vector spaces, and even their dimensions may differ. Keeping the old vectors and querying them as if they were made by the new model would not be a migration I could trust.
 
-The migration rebuilt the vectors with the new embeddings while preserving the point IDs and payloads. One collection had 4,114 IDs and payloads carried over. There was a second profile to migrate too; the important part is that both collections needed their own accounting rather than assuming one successful run covered everything.
+The migration rebuilt the vectors with the new embeddings while preserving the point IDs and payloads. For the main collection, 4,114 records were reconciled against a frozen source: no IDs or payload hashes were missing, extra, or mismatched. One sampled embedding query returned its memory at the top of the results. That is a more useful check than a count alone, but it is still one sample. There was a second profile to migrate too; each collection needed its own accounting rather than assuming one successful run covered everything.
 
 I kept the old OpenAI-backed collection instead of destroying it as soon as the new one existed. That gave me a reference and a rollback option for the collection, not a complete backup strategy. Preserving an old collection is useful, but it does not cover a failed disk or prove I can restore every part of the system.
 
@@ -109,7 +109,9 @@ That was part of why the queue mattered even after the provider change. If the o
 
 ## What the check actually showed
 
-In the November 2026 work, after the provider repair, a real queued capture was processed. That is a useful check: the system did more than create a table and congratulate itself for having a queue. It does not prove end-to-end recall for every kind of conversation, prove exactly-once behavior, or prove that all recovery and backup cases are covered.
+The first live check found another problem: after a restart, the worker was pointing at a temporary Python environment that no longer existed. The queue had retained pending work, but the scheduled job could not process it. I fixed the interpreter path and ran the worker; two pending records moved to done, and the five-minute job was resumed. This was in November 2026, not a fresh check of today's configuration.
+
+That is a useful check: the system did more than create a table and congratulate itself for having a queue. It does not prove end-to-end recall for every kind of conversation, prove exactly-once behavior, or prove that all recovery and backup cases are covered. It also reminded me that a durable queue and a working worker are separate things. A waiting room is useful only if somebody can eventually open the door.
 
 I am also not treating the old failed captures as magically recovered. The point of adding durable tracking is to change what happens going forward, not to invent a list of work that was never reliably saved in the first place.
 
