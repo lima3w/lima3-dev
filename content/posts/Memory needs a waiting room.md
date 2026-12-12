@@ -29,13 +29,31 @@ I am not going to put real conversation text in this post. The details of a conv
 
 ## A queue before the expensive part
 
-The new path records the pending turn in SQLite before dispatching the capture. Each item has an ID and enough routing information to keep the session, user, agent, and channel straight. Then a scheduled worker runs every five minutes and processes batches for one matching route at a time.
+In the November 2026 implementation, the capture path recorded a pending turn in SQLite before the provider-dependent memory work. Each item had an ID and routing information to keep the session, user, agent, and channel straight. A scheduled worker was set to run every five minutes and process batches for one matching route at a time. That is a snapshot of the design at the time, not a claim that the same schedule or provider is still running today.
+
+The distinction is easier to see when I draw the path as work states rather than boxes full of product names:
+
+```text
+Conversation turn
+       |
+       v
+Pending work in SQLite -- route identifies what belongs together
+       |
+       v
+Worker attempts extraction and storage
+       |
+       +-- confirmed result --> acknowledge work
+       +-- known safe failure -> eligible for another attempt
+       +-- uncertain outcome --> hold for reconciliation
+```
+
+That last branch matters: a held item is still pending, but another pass of the scheduler is not the same thing as a decision about whether it is safe to replay.
 
 That is the basic shape. The conversation can produce work for memory without requiring the external provider to be healthy at that exact moment. If the process or provider has a temporary problem, the pending item is not supposed to vanish just because the first attempt did not finish.
 
 The route matters more than it might look like in a small diagram. If I put everything into one pile and batch it without checking where it came from, the retry system could become a very efficient way to mix contexts that should stay separate. The queue needs to know what belongs together, not just that some text is waiting.
 
-The IDs matter too. They give the system something concrete to track besides an informal idea that a conversation probably got processed. I can inspect the state of the work without dumping the actual conversation into the logs. The logs are about the queue and processing state, not a transcript of private material.
+The IDs matter too. They give the system something concrete to track besides an informal idea that a conversation probably got processed. I can inspect the state of the work without dumping the actual conversation into the logs. The useful operational view is queue and processing state, not a transcript of private material; I would still need to audit each logging path before promising no content ever appears there.
 
 A five-minute schedule is not instant memory. That is a trade I am willing to make here. The point is to keep the work available for a later attempt, not to pretend the provider is synchronous and infallible. There is also a difference between an item being accepted into a queue and a usable memory being extracted from it. The first is a local state change; the second still depends on the rest of the pipeline doing its job.
 
@@ -49,7 +67,9 @@ Blindly treating every timeout as a clean failure can turn recovery into duplica
 
 So the queue distinguishes a failure known to be before a write, which can be retried, from an ambiguous remote effect, which is held rather than automatically replayed as if nothing happened. A held item needs attention or a safe way to resolve its state. That is less satisfying than a green dashboard saying everything will retry forever, but it is more honest about what the system knows.
 
-This is an at-least-once approach, not an exactly-once guarantee. Retrying work can mean it is attempted more than once, and holding an ambiguous item means it is not automatically resolved just because the scheduler runs again. I would rather have that boundary visible than claim that a local queue somehow controls what happened on the other end of a network request.
+This is not an unconditional at-least-once delivery guarantee, and it is not exactly-once delivery either. Some failures can be retried; an ambiguous item can instead remain held indefinitely until someone reconciles it. An attempt can happen more than once, while a held capture may never complete without intervention. I would rather have that boundary visible than claim that a local queue somehow controls what happened on the other end of a network request.
+
+There was another boundary before the queue itself. An early prototype put the enqueue inside a background hook; a crash before that hook ran, or a failed enqueue, could still lose a turn. A test that proves a committed SQLite row survives a restart does not prove that every conversation turn made it into SQLite in the first place. Moving the durable boundary earlier was part of the work, but I am not claiming the whole conversation-to-queue path is lossless.
 
 SQLite is also not a force field. It gives the pending work a durable local place to live, subject to the health of the machine, disk, and database. It is not an offsite backup, and it does not prove that every possible crash or provider failure has been handled. It addresses the gap I found: work should not simply evaporate because the provider was unavailable when capture was attempted.
 
@@ -69,6 +89,14 @@ I also got the first Gemini batch request wrong by sending a list of strings in 
 
 The actual migration was not just changing a model name in a config file. It meant checking what was being moved, preserving identity and payload, rebuilding the vectors, and keeping the old collection around while I checked the result. Counts and IDs tell me something important about the transfer. They do not, by themselves, prove that every future question will retrieve the right memory.
 
+## The waiting room contains the conversation
+
+The queue is not just a list of anonymous task numbers. The prototype stored full pending turns alongside their routing information, which means the waiting room itself can contain private conversation text. In the initial prototype those raw turns had no retention limit or encryption. That was a real unfinished part of the design, not something a local database quietly solved for me. I have not independently checked current retention or encryption settings for this post.
+
+That changes what counts as a useful operational check. A count of pending or held work can show that processing needs attention without putting the contents into a log or a screenshot. But an ID and a status cannot resolve an uncertain write by themselves. Reconciliation needs enough evidence to decide what happened, and that evidence needs the same care as the original text. If the answer remains unclear, holding the item avoids a blind duplicate but also means the work can sit there.
+
+File permissions, backups, retention, deletion, and access to the machine are all part of the privacy story. A backup might preserve a queue through a disk failure and also preserve conversation text longer than intended. Deleting the live row does not automatically prove every backup or provider copy is gone. Those are decisions to make explicitly, not promises I can infer from the presence of SQLite.
+
 ## Local storage does not make this offline
 
 It would be easy to describe this as moving memory local because Qdrant and the queue are on my side. That would leave out the part where Gemini receives the text needed for extraction and embeddings. The storage location and the processing location are different privacy decisions.
@@ -77,14 +105,14 @@ If I send private text to a hosted model, I am trusting that provider with it un
 
 There is a money boundary too. API usage is its own thing; it should not be assumed to come with a consumer subscription to a provider's chat product. Changing providers changes the dependency and the billing arrangement, but it does not remove the possibility of exhausting a quota, losing access, or hitting another service failure. I am not calling this a hard spending limit or a guarantee that the next bill will be small.
 
-That was part of why the queue mattered even after the provider change. If the only fix had been swapping credentials or moving to another API, I would still have the same architectural problem the next time an external dependency stopped cooperating. The provider switch got the pipeline moving again. The queue gives pending work somewhere to wait when moving again is not immediate.
+That was part of why the queue mattered even after the provider change. If the only fix had been swapping credentials or moving to another API, I would still have the same architectural problem the next time an external dependency stopped cooperating. At the time, the provider switch got the pipeline moving again. The queue was intended to give pending work somewhere to wait when moving again was not immediate, within the capture and recovery limits above.
 
-## Where it sits now
+## What the check actually showed
 
-After the provider repair, a real queued capture was processed. That is a useful check: the system did more than create a table and congratulate itself for having a queue. It does not prove end-to-end recall for every kind of conversation, prove exactly-once behavior, or prove that all recovery and backup cases are covered.
+In the November 2026 work, after the provider repair, a real queued capture was processed. That is a useful check: the system did more than create a table and congratulate itself for having a queue. It does not prove end-to-end recall for every kind of conversation, prove exactly-once behavior, or prove that all recovery and backup cases are covered.
 
 I am also not treating the old failed captures as magically recovered. The point of adding durable tracking is to change what happens going forward, not to invent a list of work that was never reliably saved in the first place.
 
 The lesson for me was not that Qdrant failed, or that one provider is immune to the problem that hit another. The local database kept doing its part while a separate dependency stopped the path into it. I had been treating those parts as one thing because, when everything was healthy, they felt like one thing.
 
-Now the capture has a place to wait, a route that says where it belongs, and a state that can say "I do not know" when a remote operation has an ambiguous result. That is not a perfect memory system. It is a much better answer than assuming a healthy database means the work got there.
+The design gave capture a place to wait, a route that says where it belongs, and a state that can say "I do not know" when a remote operation has an ambiguous result. That is not a perfect memory system. It is a much better answer than assuming a healthy database means the work got there.
