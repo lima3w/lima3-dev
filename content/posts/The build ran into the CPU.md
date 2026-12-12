@@ -1,5 +1,5 @@
 +++
-draft = true
+draft = false
 date = 2026-11-27T15:00:00-06:00
 title = "The build ran into the CPU"
 description = "An Astro dependency update turned an illegal instruction into a useful lesson about native packages and older hardware."
