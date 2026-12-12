@@ -33,9 +33,17 @@ The first image showed dark displays. There was a suggestion that the camera and
 
 That was an easy assumption to make: if I believe the machines are running, a dark display looks like a camera problem. But the important bit of context was outside the image. The correct explanation came from checking the actual state of the machines, not from making a more elaborate guess about the camera.
 
-I started fresh loads and captured another frame. This time both displays were lit, but the digits occupied a small part of the image. The camera view was upside down, so we rotated and cropped it to look more closely. Even then, the first attempted readings were wrong: the guesses were 1:14 and 66, and I corrected them to 1:11 and 39 minutes.
+I started fresh loads and captured another frame. This time both displays were lit, but the digits occupied a small part of the image. We rotated and cropped the camera view to look more closely. The first attempted readings were wrong: the guesses were 1:14 and 66, and I corrected them to 1:11 and 39 minutes. Those are my labels from the experiment, not numbers that are necessarily clear in the crops below.
 
-That was a useful little reality check. Rotating a picture fixes the orientation; cropping makes the relevant part easier to inspect. Neither operation can manufacture detail that was not captured, and neither proves that a reading is correct. The correction is a label for one experiment, not an accuracy score and not proof that the reader is ready to drive an automation.
+![A tightly cropped, pixelated timer display with bright, indistinct segments.](/images/posts/laundry-timer/timer-left.png)
+
+*An actual display crop from the reference frame. The digits are difficult to make out at this resolution.*
+
+![A second tightly cropped timer display with bright, blurred segments.](/images/posts/laundry-timer/timer-right.png)
+
+*The other display from that frame. The bright segments and limited detail make this one difficult to read too.*
+
+That was a useful little reality check. Rotation can correct orientation, and cropping makes the relevant part easier to inspect. Neither operation can manufacture detail that was not captured, and neither proves that a reading is correct. The correction is a label for one experiment, not an accuracy score and not proof that the reader is ready to drive an automation.
 
 It also changed what I wanted to learn first. Before comparing clever algorithms, I need to know whether the displays are consistently readable in the source images. A reader can only work with the evidence it gets. If a digit is ambiguous to a person looking at a crop, a confident answer from a model deserves more skepticism, not less.
 
@@ -49,11 +57,13 @@ A valid JPEG is a useful first check, but it only says that the response can be 
 
 The scheduled captures in the saved log landed about four minutes apart, even though I had asked for three. That is worth keeping in the story. A requested interval and an observed interval are not the same evidence, and a folder full of pictures does not prove that a scheduler hit the timing I asked for. I cannot use the requested cadence as a substitute for the actual capture times.
 
+On November 17, we reviewed the 16 captured frames for readability alongside the two reference images. The review found that glare made some readings uncertain, while the later grayscale frames appeared clearer. It also caught an orientation mistake: a crop previously described as upright had the appliance panels upside down. This was a readability review, not a complete set of reliable labels or a measurement of a reader’s accuracy.
+
 The frames still need careful labels. A timestamp tells me when an image was saved, not automatically what either timer said. Counting down from the one corrected frame would be a tempting shortcut, but the machines might not behave exactly as that assumption requires, and an image can be unreadable. I would rather mark an uncertain example as uncertain than invent an answer and teach a future reader that the invention was ground truth.
 
 There is another trap in the collection: consecutive frames from the same run are related. If I tune a reader on most of those pictures and test it on the frame right next door, a good result might mostly show that the camera and lighting barely changed. A more meaningful evaluation would hold out a separate run or changed conditions, while keeping the labeled examples used for tuning apart from the ones used for the final check. That is a plan for an evaluation, not a test I have completed.
 
-I am keeping the camera images private. There is no reason to put pictures of the room or camera connection details in a public post to explain how a timer reader might work. The diagram above deliberately uses generic boxes rather than a crop of an actual frame.
+The two display-only crops above are from the actual reference frame; the full camera images and room remain private. The diagram uses generic boxes, and I have left camera connection details out of the post.
 
 ## A small model is one option, not the requirement
 
@@ -75,8 +85,8 @@ I would want to compare several frames and check whether readings make sense ove
 
 ## Where I left it
 
-At the end of this November experiment, I had a way to collect local frames and a small set of examples, including an off state and an active frame whose initially guessed readings I corrected. I did not have a trained CPU reader, a measured accuracy rate, or a replacement for the existing workflow. This is a historical snapshot; I have not checked the live camera or claimed what the system does now.
+At the end of this November experiment, I had a way to collect local frames and a small set of examples, including an off state and an active frame whose initially guessed readings I corrected. We had also reviewed the collection for readability, with some readings still uncertain. I did not have a trained CPU reader, a measured accuracy rate, or a replacement for the existing workflow. This is a historical snapshot; I have not checked the live camera or claimed what the system does now.
 
-The next useful step would be to label and inspect the collection, try a simple crop-and-read approach against examples it has not been tuned on, and see where it fails. If a small model makes more sense after that, the pictures and the failures can help explain what it needs to learn.
+The next useful step would be to develop trustworthy labels for the collection, try a simple crop-and-read approach against examples it has not been tuned on, and see where it fails. If a small model makes more sense after that, the pictures and the failures can help explain what it needs to learn.
 
 I started by asking how to build a model. The camera reminded me that the first job is knowing what the picture actually says.
