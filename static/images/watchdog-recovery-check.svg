@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 360" role="img" aria-labelledby="title desc">
+  <title id="title">Two dependencies in a recovery</title>
+  <desc id="desc">HTTP and SOCKS proxies depend on the VPN tunnel. Separately, the watchdog needs authenticated access to the stack manager. Successful checks do not demonstrate automatic recovery.</desc>
+  <defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#263d50"/></marker></defs>
+  <rect width="900" height="360" fill="#fff"/>
+  <g font-family="sans-serif" fill="#172b3a">
+    <text x="35" y="36" font-size="24" font-weight="bold">Two dependencies in a recovery</text>
+    <text x="35" y="72" font-size="17">Normal traffic paths</text>
+    <g fill="#e8f1f7" stroke="#315a73" stroke-width="2">
+      <rect x="35" y="90" width="180" height="54" rx="8"/><rect x="35" y="160" width="180" height="54" rx="8"/>
+      <rect x="365" y="125" width="180" height="54" rx="8"/>
+      <rect x="35" y="270" width="180" height="54" rx="8"/><rect x="365" y="270" width="180" height="54" rx="8"/>
+    </g>
+    <g font-size="19" text-anchor="middle"><text x="125" y="123">HTTP proxy</text><text x="125" y="193">SOCKS proxy</text><text x="455" y="158">VPN tunnel</text><text x="125" y="303">Watchdog</text><text x="455" y="303">Stack manager</text></g>
+    <g stroke="#263d50" stroke-width="3" fill="none" marker-end="url(#arrow)"><path d="M215 117 L350 145"/><path d="M215 187 L350 159"/><path d="M215 297 L350 297"/></g>
+    <text x="35" y="253" font-size="17">Recovery control</text><text x="238" y="280" font-size="14">authenticated</text>
+    <text x="585" y="145" font-size="16">Successful checks are not</text><text x="585" y="167" font-size="16">a test of automatic recovery.</text>
+  </g>
+</svg>
