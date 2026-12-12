@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 340" role="img" aria-labelledby="title desc">
+  <title id="title">From picture to trustworthy reading</title>
+  <desc id="desc">A conceptual sequence of frame, rotate and crop, human label and reader evaluation. Automation comes only after an untested decision gate.</desc>
+  <rect width="800" height="340" rx="18" fill="#f4f7fa"/>
+  <text x="400" y="42" text-anchor="middle" font-family="sans-serif" font-size="24" font-weight="bold" fill="#142b3d">A practice run, not a deployed pipeline</text>
+  <g fill="#fff" stroke="#315b77" stroke-width="2">
+    <rect x="34" y="75" width="160" height="72" rx="10"/><rect x="246" y="75" width="160" height="72" rx="10"/>
+    <rect x="458" y="75" width="160" height="72" rx="10"/><rect x="246" y="201" width="160" height="72" rx="10"/>
+    <rect x="458" y="201" width="160" height="72" rx="10" stroke-dasharray="7 5"/>
+  </g>
+  <g font-family="sans-serif" text-anchor="middle" fill="#142b3d" font-size="17">
+    <text x="114" y="117">Camera frame</text><text x="326" y="106">Rotate and</text><text x="326" y="129">crop</text>
+    <text x="538" y="106">Human check</text><text x="538" y="129">and label</text>
+    <text x="326" y="231">Evaluate a</text><text x="326" y="254">possible reader</text>
+    <text x="538" y="231">Automation</text><text x="538" y="254">decision gate</text>
+  </g>
+  <g fill="none" stroke="#315b77" stroke-width="3" marker-end="url(#arrow)">
+    <path d="M194 111 H238"/><path d="M406 111 H450"/><path d="M538 147 V173 H326 V193"/><path d="M406 237 H450" stroke-dasharray="7 5"/>
+  </g>
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#315b77"/></marker></defs>
+  <text x="400" y="310" text-anchor="middle" font-family="sans-serif" font-size="15" fill="#314d60">Dashed line: proposed only; not tested or deployed</text>
+</svg>
