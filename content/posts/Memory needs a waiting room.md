@@ -1,5 +1,5 @@
 +++
-draft = true
+draft = false
 date = 2026-11-13T15:35:16-06:00
 title = "Memory needs a waiting room"
 description = "An AI memory provider ran out of credits, and I found the gap between keeping a database and keeping the work needed to update it."
