@@ -91,7 +91,7 @@ The actual migration was not just changing a model name in a config file. It mea
 
 ## The waiting room contains the conversation
 
-The queue is not just a list of anonymous task numbers. The prototype stored full pending turns alongside their routing information, which means the waiting room itself can contain private conversation text. In the initial prototype those raw turns had no retention limit or encryption. That was a real unfinished part of the design, not something a local database quietly solved for me. I have not independently checked current retention or encryption settings for this post.
+The queue is not just a list of anonymous task numbers. The prototype stored full pending turns alongside their routing information, which means the waiting room itself can contain private conversation text. That makes the queue part of the privacy story, not just a convenient place to put work.
 
 That changes what counts as a useful operational check. A count of pending or held work can show that processing needs attention without putting the contents into a log or a screenshot. But an ID and a status cannot resolve an uncertain write by themselves. Reconciliation needs enough evidence to decide what happened, and that evidence needs the same care as the original text. If the answer remains unclear, holding the item avoids a blind duplicate but also means the work can sit there.
 
