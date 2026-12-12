@@ -13,6 +13,8 @@ I wanted to upgrade Immich, but I did not want my photo library to be the test. 
 
 The application was only part of the upgrade. PostgreSQL had its own history, including old extensions and indexes, and I needed to know what would happen to them along the way. So I started with backups and copies. That turned out to be the right instinct, even if the process got a lot harder to follow than I expected.
 
+![Upgrade flow: backups and isolated rehearsal precede the secondary upgrade and checks, then a fresh primary rehearsal and checkpoint precede the primary upgrade and checks.](/images/immich-rehearsal/upgrade-flow.svg)
+
 ## A successful test of the wrong thing
 
 An early test got a copied database into the newer PostgreSQL version using a dump and restore. Immich started against it, which looked promising. But preparing that copy had involved removing an older database extension called `vectors`. The original still had it installed.
@@ -20,6 +22,12 @@ An early test got a copied database into the newer PostgreSQL version using a du
 That difference mattered because the actual route I was considering used a dedicated database upgrade image. A successful dump and restore after changing the copy did not tell me what that image would do with the original set of extensions and indexes. I had proved that one route could work, not that the route I planned to take would work.
 
 So I tried the direct upgrade on an isolated copy that still had the old extension. It failed because the new environment could not find the old `vectors` library. Worse, before stopping, the upgrade process had already removed another extension and its search indexes from the copy.
+
+The failure, shortened from the reported rehearsal output:
+
+```text
+could not access file "vectors": No such file or directory
+```
 
 Well, that was worth knowing. I had been thinking of a failed upgrade as something that would stop and leave the starting point alone. This one did not. The copy caught a failure that could have affected the real database. It did not make the upgrade safe by itself, but it kept this particular experiment away from the real data.
 
@@ -42,6 +50,8 @@ There is another distinction I had to keep straight. A pre-upgrade backup can pr
 The two instances were separate, but their Compose configuration was shared. The database image was fixed in that shared configuration, which made a staged upgrade awkward: I needed the secondary to select PostgreSQL 19 without forcing the primary off PostgreSQL 14 at the same time.
 
 I changed the shared configuration to allow each instance to select its own database image while retaining the previous image as the default. That was not the database upgrade itself, but it made the order of operations possible. At the secondary cutover, the primary was still on its previous database version. That was a useful checkpoint in the story, not the final outcome.
+
+![Shared Compose configuration lets the secondary select PostgreSQL 19 while the primary remains on the default PostgreSQL 14 during the staged upgrade.](/images/immich-rehearsal/shared-config.svg)
 
 ## Knowing which checks matter
 
