@@ -9,6 +9,10 @@ tags = ["ai", "memory", "queues", "self-hosting", "qdrant"]
 disableComments = true
 +++
 
+![Empty chairs arranged in a waiting room.](/images/memory-waiting-room/waiting-room.jpg)
+
+*Illustrative photo: [Pexels](https://www.pexels.com/photo/empty-seats-on-waiting-bench-11569435/).*
+
 I thought I had the important part of AI memory covered because the memory database was running in my lab. The data was there, the service was available, and I could point at the collection and say, yes, that is mine.
 
 Then the OpenAI API credits ran out and I found the part I had not really accounted for. The existing database was still there. The trouble was getting new things into it.
